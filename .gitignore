@@ -17,6 +17,11 @@ keystore.properties
 local.properties
 .env
 
+# Material privado da assinatura Android
+github/upload-keystore/
+github/upload-keystore.zip
+github/CREDENCIAIS.txt
+
 # Arquivos de sistema/editor.
 .DS_Store
 Thumbs.db
