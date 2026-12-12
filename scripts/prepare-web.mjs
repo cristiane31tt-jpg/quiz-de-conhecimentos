@@ -62,7 +62,8 @@ function sha256(buffer) {
 function readConfig(raw) {
     let config;
     try {
-        config = JSON.parse(raw);
+        const clean = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+        config = JSON.parse(clean);
     } catch (error) {
         fail('native/ads-config.json nao e um JSON valido: ' + error.message);
     }

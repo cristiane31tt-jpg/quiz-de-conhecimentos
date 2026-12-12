@@ -274,10 +274,14 @@ export function assertApplicationId(gradle, appId) {
     }
 }
 
+function stripBom(text) {
+    return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+}
+
 export function parseVersion(raw) {
     let version;
     try {
-        version = JSON.parse(raw);
+        version = JSON.parse(stripBom(raw));
     } catch (error) {
         throw new Error('nao foi possivel ler native/app-version.json: ' + error.message);
     }
@@ -293,7 +297,7 @@ export function parseVersion(raw) {
 export function parseAdsConfig(raw) {
     let config;
     try {
-        config = JSON.parse(raw);
+        config = JSON.parse(stripBom(raw));
     } catch (error) {
         throw new Error('nao foi possivel ler native/ads-config.json: ' + error.message);
     }

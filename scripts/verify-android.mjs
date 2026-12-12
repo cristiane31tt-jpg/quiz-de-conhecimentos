@@ -42,7 +42,9 @@ function check(name, condition, detail) {
 
 async function readJson(filePath, label) {
     try {
-        return JSON.parse(await readFile(filePath, 'utf8'));
+        const raw = await readFile(filePath, 'utf8');
+        const clean = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+        return JSON.parse(clean);
     } catch (error) {
         failures.push('nao foi possivel ler ' + label + ': ' + error.message);
         return null;
