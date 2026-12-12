@@ -23,12 +23,12 @@ app realmente faz.
 | Item | Situação |
 | --- | --- |
 | Conta de desenvolvedor Google Play | Necessária (taxa única de US$ 25). |
-| Keystore de upload + 4 secrets | **Não criados.** Ver seção 3. |
+| Keystore de upload + 4 secrets | **Não criados.** Ver seção 3 e `native/bootstrap/LEIA-ME.md`. |
 | Publicar a política de privacidade no site | **Pendente.** Ver seção 4. |
 | Mensagem UMP no painel do AdMob | **Pendente.** Ver seção 6. |
 | Data Safety, público-alvo, classificação, anúncios | **Pendente.** Ver seções 5 a 8. |
 | Ícone 512×512, feature graphic, screenshots | **Pendentes.** Ver seção 9. |
-| Autorização de commit/push | **Pendente.** Sem isso não há APK nem AAB. |
+| Autorização de commit/push | **Concluída.** APK de debug gerado no run 44104377116. |
 
 ## 3. Assinatura (secrets do GitHub)
 
@@ -42,25 +42,27 @@ explícita.
 | `ANDROID_KEY_ALIAS` | alias (ex.: `upload`) |
 | `ANDROID_KEY_PASSWORD` | senha da chave |
 
-Criação (máquina com JDK 21; não é necessário instalar Android SDK):
+Criação: use o bootstrap em GitHub Actions descrito em
+`native/bootstrap/LEIA-ME.md`, com o workflow modelo em
+`native/bootstrap/keystore-bootstrap.yml`. A chave é gerada em um repositório
+GitHub **privado e temporário** (`quiz-keystore-bootstrap`), sem instalar JDK no
+computador: RSA 4096, alias `upload`, validade 10.000 dias, senha aleatória
+gerada no runner e Base64 produzido no próprio runner.
 
-```bash
-keytool -genkeypair -v -keystore upload.jks -alias upload \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
+Depois de baixar o artefato (retenção de 1 dia; **ele não é criptografado**),
+preencha e confira os quatro secrets no repositório público do quiz, em
+**Settings → Secrets and variables → Actions → New repository secret**. Feito
+isso, apague **somente o artefato** `upload-keystore`. Não apague o **run** do
+workflow enquanto o repositório privado temporário existir: o histórico de
+execuções é a proteção contra a geração de uma segunda chave. O repositório
+`quiz-keystore-bootstrap` só pode ser excluído depois que o procedimento de
+assinatura estiver concluído e a chave estiver guardada com segurança em cofre e
+cópia criptografada — excluí-lo também elimina a proteção baseada no histórico.
 
-```bash
-# Linux/macOS
-base64 -w0 upload.jks > upload.jks.base64
-
-# Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks")) | Set-Content -NoNewline upload.jks.base64
-```
-
-Depois: **Settings → Secrets and variables → Actions → New repository secret**.
-
-- Guarde `upload.jks` e as senhas fora do repositório.
-- `*.jks`, `*.keystore`, `*.b64` já estão no `.gitignore`.
+- Não gere a chave no repositório público do quiz: artefatos e logs de
+  repositórios públicos são acessíveis a terceiros.
+- Guarde `upload.jks` e as senhas fora do repositório, em cofre e cópia
+  criptografada. `*.jks`, `*.keystore`, `*.b64` já estão no `.gitignore`.
 - Use **Play App Signing** no primeiro envio: o Google guarda a chave de
   assinatura do app e o seu keystore passa a ser a chave de upload (redefinível
   no Play Console se perdida).

@@ -29,11 +29,12 @@ body {
     background: var(--bg);
     color: #fff;
     min-height: 100vh;
+    min-height: 100dvh;
     line-height: 1.5;
     overflow-x: hidden;
 }
 
-#app { min-height: 100vh; }
+#app { min-height: 100vh; min-height: 100dvh; }
 
 .container {
     width: 100%;
@@ -43,7 +44,7 @@ body {
 }
 
 .screen { display: none; }
-.screen.active { display: flex; flex-direction: column; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .hidden { display: none !important; }
 
 /* ---------- tipografia ---------- */

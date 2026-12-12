@@ -11,6 +11,10 @@
  *  - sem banner quando o consentimento nao permitir anuncios;
  *  - sem banner quando nao houver internet;
  *  - espaco reservado no layout para o banner nao cobrir conteudo.
+ *
+ * IMPORTANTE (edge-to-edge): os insets/safe-areas sao aplicados
+ * independentemente do AdMob. O funcionamento da interface nao pode depender
+ * do sucesso do carregamento de anuncios.
  */
 
 (function () {
@@ -26,14 +30,64 @@
         return;
     }
 
+    var style = document.createElement('style');
+    style.id = 'native-layout-insets';
+    style.textContent =
+        ':root{--native-ad-inset:0px;}' +
+        'body{' +
+        'padding-top:var(--safe-area-inset-top,0px);' +
+        'padding-right:var(--safe-area-inset-right,0px);' +
+        'padding-bottom:calc(var(--native-ad-inset,0px) + var(--safe-area-inset-bottom,0px));' +
+        'padding-left:var(--safe-area-inset-left,0px);' +
+        '}' +
+        /* 100vh fallback + 100dvh para Android 15+/WebView com barras dinamicas. */
+        '#app,.screen.active{min-height:calc(100vh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px) - var(--native-ad-inset,0px));min-height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px) - var(--native-ad-inset,0px));}' +
+        '.topbar{top:var(--safe-area-inset-top,0px);}' +
+        '.native-ad-privacy{display:grid;gap:.75rem;margin-top:1rem;}' +
+        '.native-ad-privacy[hidden]{display:none;}' +
+        '.native-ad-privacy .btn-secondary{justify-self:start;}';
+    document.head.appendChild(style);
+
+    function setInset(px) {
+        var value = Math.max(0, Math.round(px || 0));
+        document.documentElement.style.setProperty('--native-ad-inset', value + 'px');
+        try {
+            if (value > 0) {
+                window.sessionStorage.setItem(HEIGHT_KEY, String(value));
+            } else {
+                window.sessionStorage.removeItem(HEIGHT_KEY);
+            }
+        } catch (e) {
+            /* sessionStorage indisponivel: segue sem cache */
+        }
+    }
+
+    // Sempre aplica insets no shell nativo, mesmo sem anuncios.
+    setInset(0);
+
+    /* Reaproveita a altura entre navegacoes internas para evitar salto de layout. */
+    try {
+        var cached = parseInt(window.sessionStorage.getItem(HEIGHT_KEY) || '0', 10);
+        if (cached > 0 && cached < 200) {
+            setInset(cached);
+        }
+    } catch (e) {
+        /* ignore */
+    }
+
     var config = window.QUIZ_ADS_CONFIG || null;
     if (!config || !config.bannerAdUnitId || !config.androidAppId) {
-        console.warn(LOG + ' configuracao ausente; banner desativado.');
+        console.warn(LOG + ' configuracao ausente; banner desativado (insets aplicados).');
+        return;
+    }
+
+    if (config.enabled === false) {
+        console.info(LOG + ' anuncios desativados por configuracao; nenhum anuncio sera solicitado.');
         return;
     }
 
     if (config.testMode && (config.androidAppId !== TEST_APP_ID || config.bannerAdUnitId !== TEST_BANNER_ID)) {
-        console.error(LOG + ' testMode ativo, mas os IDs nao sao os oficiais de teste; banner desativado.');
+        console.error(LOG + ' testMode ativo, mas os IDs nao sao os oficiais de teste; banner desativado (insets aplicados).');
         return;
     }
 
@@ -57,48 +111,8 @@
 
     var plugin = getPlugin();
     if (!plugin) {
-        console.warn(LOG + ' plugin AdMob indisponivel; banner desativado.');
+        console.warn(LOG + ' plugin AdMob indisponivel; banner desativado (insets aplicados).');
         return;
-    }
-
-    var style = document.createElement('style');
-    style.textContent =
-        ':root{--native-ad-inset:0px;}' +
-        'body{' +
-        'padding-top:var(--safe-area-inset-top,0px);' +
-        'padding-right:var(--safe-area-inset-right,0px);' +
-        'padding-bottom:calc(var(--native-ad-inset,0px) + var(--safe-area-inset-bottom,0px));' +
-        'padding-left:var(--safe-area-inset-left,0px);' +
-        '}' +
-        '#app,.screen.active{min-height:calc(100vh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px) - var(--native-ad-inset,0px));}' +
-        '.topbar{top:var(--safe-area-inset-top,0px);}' +
-        '.native-ad-privacy{display:grid;gap:.75rem;margin-top:1rem;}' +
-        '.native-ad-privacy[hidden]{display:none;}' +
-        '.native-ad-privacy .btn-secondary{justify-self:start;}';
-    document.head.appendChild(style);
-
-    function setInset(px) {
-        var value = Math.max(0, Math.round(px || 0));
-        document.documentElement.style.setProperty('--native-ad-inset', value + 'px');
-        try {
-            if (value > 0) {
-                window.sessionStorage.setItem(HEIGHT_KEY, String(value));
-            } else {
-                window.sessionStorage.removeItem(HEIGHT_KEY);
-            }
-        } catch (e) {
-            /* sessionStorage indisponivel: segue sem cache */
-        }
-    }
-
-    /* Reaproveita a altura entre navegacoes internas para evitar salto de layout. */
-    try {
-        var cached = parseInt(window.sessionStorage.getItem(HEIGHT_KEY) || '0', 10);
-        if (cached > 0 && cached < 200) {
-            setInset(cached);
-        }
-    } catch (e) {
-        /* ignore */
     }
 
     var booting = false;

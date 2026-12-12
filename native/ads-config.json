@@ -1,4 +1,5 @@
 {
+  "enabled": false,
   "testMode": true,
   "androidAppId": "ca-app-pub-3940256099942544~3347511713",
   "bannerAdUnitId": "ca-app-pub-3940256099942544/6300978111"

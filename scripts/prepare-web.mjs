@@ -5,7 +5,7 @@
  * nao deve ser commitada.
  *
  * O que este script faz:
- *  1. valida native/ads-config.json (IDs oficiais de teste enquanto testMode);
+ *  1. valida native/ads-config.json (IDs oficiais de teste; anuncios podem ficar desativados com enabled=false);
  *  2. valida o banco de 500 perguntas sem alterar o arquivo;
  *  3. copia index.html, privacidade.html, css/ e js/ para www/;
  *  4. copia native/native-ads.js e gera native/ads-config.js;
@@ -67,6 +67,9 @@ function readConfig(raw) {
         fail('native/ads-config.json nao e um JSON valido: ' + error.message);
     }
 
+    if (typeof config.enabled !== 'boolean') {
+        fail('native/ads-config.json: "enabled" deve ser true ou false.');
+    }
     if (typeof config.testMode !== 'boolean') {
         fail('native/ads-config.json: "testMode" deve ser true ou false.');
     }
@@ -81,6 +84,9 @@ function readConfig(raw) {
     }
     if (!config.testMode && (config.androidAppId === TEST_APP_ID || config.bannerAdUnitId === TEST_BANNER_ID)) {
         console.warn('[prepare-web] AVISO: testMode=false, mas ainda ha IDs de teste configurados.');
+    }
+    if (config.enabled && !config.testMode) {
+        console.warn('[prepare-web] AVISO: anuncios reais habilitados; revise UMP, privacidade e Data Safety antes de publicar.');
     }
 
     return config;
@@ -161,6 +167,7 @@ function renderConfig(config) {
     return [
         '/* Gerado por scripts/prepare-web.mjs a partir de native/ads-config.json. Nao editar. */',
         'window.QUIZ_ADS_CONFIG = Object.freeze({',
+        '    enabled: ' + JSON.stringify(config.enabled) + ',',
         '    testMode: ' + JSON.stringify(config.testMode) + ',',
         '    androidAppId: ' + JSON.stringify(config.androidAppId) + ',',
         '    bannerAdUnitId: ' + JSON.stringify(config.bannerAdUnitId),
@@ -277,6 +284,7 @@ async function main() {
     console.log('[prepare-web] App ID: ' + config.androidAppId);
     console.log('[prepare-web] Banner: ' + config.bannerAdUnitId);
     console.log('[prepare-web] testMode: ' + config.testMode);
+    console.log('[prepare-web] enabled: ' + config.enabled);
 }
 
 main().catch(function (error) {

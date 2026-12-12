@@ -1,6 +1,6 @@
 {
   "name": "quiz-de-conhecimentos",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Empacotamento Android do Quiz de Conhecimentos com Capacitor e banner de teste do Google AdMob.",
   "scripts": {

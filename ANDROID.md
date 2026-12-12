@@ -6,12 +6,14 @@ repositório (`index.html`, `css/`, `js/`) e não é alterado pelo build do app.
 
 ## Estado atual
 
-- **Nenhum APK ou AAB foi gerado ainda.** O build depende de rodar o GitHub
-  Actions, e isso exige commit/push autorizado.
-- **Nenhum commit, push ou publicação foi feito.** O site publicado continua no
-  commit `853de58db528251d5b2e2379e2d1d050b64f3210`.
+- **APK de debug gerado** no run 44104377116 (artefato
+  `quiz-de-conhecimentos-debug-apk`). **Nenhum AAB foi gerado.**
+- Commit `b7dffae87bd4b3b2fdae9b515a27197fd19be688` na branch `android`, com
+  push concluído. A `main` e o site continuam em
+  `853de58db528251d5b2e2379e2d1d050b64f3210`.
 - O build usa o keystore de depuração gerado pelo Gradle. **Nenhuma chave de
-  release foi criada** e nenhum secret foi configurado.
+  release foi criada** e nenhum secret foi configurado. O procedimento de
+  geração está em `native/bootstrap/LEIA-ME.md`.
 - Anúncios reais continuam desativados: `testMode: true` e apenas os IDs
   oficiais de teste do Google.
 
@@ -43,6 +45,7 @@ dessas mudanças no site é uma decisão separada (ver `PLAY_STORE.md`).
 | `native/ads-config.json` | Fonte única dos IDs de teste e da chave `testMode`. |
 | `native/app-version.json` | `versionCode` e `versionName` usados no Gradle. |
 | `native/native-ads.js` | Banner, consentimento UMP, offline/falha e inset do layout. |
+| `native/bootstrap/` | Modelo de workflow e instruções para gerar a chave em Actions (repositório privado temporário). |
 | `scripts/prepare-web.mjs` | Valida as 500 perguntas, gera `www/` e injeta os scripts nativos nas cópias HTML. |
 | `scripts/configure-android.mjs` | Grava App ID, nome, permissões, versão e assinatura de release no projeto gerado. |
 | `scripts/verify-android.mjs` | Confere o projeto Android antes de compilar (usado no CI). |
@@ -156,26 +159,24 @@ Actions**:
 | `ANDROID_KEY_ALIAS` | alias da chave (ex.: `upload`) |
 | `ANDROID_KEY_PASSWORD` | senha da chave |
 
-O keystore é criado por você (o projeto não gera nem inventa chaves). Em uma
-máquina com JDK 21:
+A chave não é gerada no repositório público do quiz: a geração acontece
+exclusivamente no workflow de uso único, dentro do repositório privado
+temporário. Siga `native/bootstrap/LEIA-ME.md`: o workflow modelo
+`native/bootstrap/keystore-bootstrap.yml` roda manualmente em um repositório
+GitHub **privado e temporário**, gera a chave RSA 4096 com alias `upload` e
+validade de 10.000 dias, cria a senha no runner, produz o Base64 e entrega tudo
+em um artefato com retenção de 1 dia (**não criptografado**). Depois de baixar e
+guardar o artefato com segurança, apague **somente o artefato** `upload-keystore`.
+O **run** deve permanecer no histórico enquanto o repositório privado temporário
+existir: não exclua o run para limpar o histórico, pois ele é a proteção contra
+uma segunda geração de chave. O repositório temporário só deve ser excluído ao
+final de todo o procedimento de assinatura, com a chave já guardada em cofre e
+cópia criptografada; excluí-lo também encerra a proteção por histórico.
 
-```bash
-keytool -genkeypair -v -keystore upload.jks -alias upload \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Converta para base64:
-
-```bash
-# Linux/macOS
-base64 -w0 upload.jks > upload.jks.base64
-
-# Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks")) | Set-Content -NoNewline upload.jks.base64
-```
-
-Guarde `upload.jks` e as senhas fora do repositório (gerenciador de senhas ou
-cofre). `*.jks`, `*.keystore` e `*.b64` estão no `.gitignore`.
+Não gere a chave no repositório público do quiz: artefatos e logs de
+repositórios públicos são acessíveis a terceiros. Guarde `upload.jks` e as
+senhas em cofre e cópia criptografada fora do GitHub. `*.jks`, `*.keystore` e
+`*.b64` estão no `.gitignore`.
 
 O projeto usa **Play App Signing**: na primeira publicação o Google guarda a
 chave de assinatura do app; o keystore acima é a **chave de upload**. Se a chave
@@ -221,8 +222,8 @@ passe `-PrequireReleaseSigning`.
 
 ## Pendências
 
-- Autorizar commit/push na branch `android` para gerar o APK de debug.
-- Criar o keystore de upload e configurar os quatro secrets para o AAB.
+- Criar o keystore de upload pelo bootstrap em repositório privado e configurar
+  os quatro secrets para o AAB (`native/bootstrap/LEIA-ME.md`).
 - Publicar a política de privacidade atualizada no site (ver `PLAY_STORE.md`).
 - Configurar a mensagem UMP no painel do AdMob.
 - Preencher Data Safety, público-alvo, classificação e declaração de anúncios.
@@ -232,10 +233,9 @@ passe `-PrequireReleaseSigning`.
 
 ## Git
 
-- Branch atual: `main`
-- HEAD: `853de58db528251d5b2e2379e2d1d050b64f3210`
-- Sem commit e sem push.
-- Alterações locais: `js/questions.js`, `js/quiz.js`, `privacidade.html`.
-- Novos arquivos não rastreados: `.github/`, `.gitignore`, `ANDROID.md`,
-  `PLAY_STORE.md`, `capacitor.config.json`, `native/`, `package.json`,
-  `package-lock.json`, `scripts/`.
+- Branch atual: `android` (rastreando `origin/android`).
+- HEAD: `b7dffae87bd4b3b2fdae9b515a27197fd19be688`.
+- `main` remota e local: `853de58db528251d5b2e2379e2d1d050b64f3210`.
+- Sem tags. Sem keystore e sem secrets configurados.
+- Os arquivos `native/bootstrap/`, `PLAY_STORE.md` e `ANDROID.md` desta etapa
+  ainda não foram commitados nem enviados.

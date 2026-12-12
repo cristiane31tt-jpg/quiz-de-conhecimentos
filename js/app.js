@@ -4,11 +4,8 @@ const App = {
     quantity: 10,
     lastResult: null,
 
-    /* Endereco publico do app, usado no compartilhamento.
-       Deixe vazio para usar automaticamente a URL atual quando o quiz estiver
-       publicado em http/https. So preencha se for hospedar em um dominio proprio.
-       Nao invente enderecos. */
-    APP_URL: '',
+        /* Link oficial do app no Google Play, usado no compartilhamento. */
+    APP_URL: 'https://play.google.com/store/apps/details?id=com.minimonkey.quizdeconhecimentos',
 
     els: {},
 
@@ -264,27 +261,26 @@ const App = {
         if (!this.lastResult) return;
 
         const text = this.buildShareText(this.lastResult);
-        const url = this.shareUrl();
         this.resetShareFeedback();
 
         if (navigator.share) {
+            // O link já está no texto; não depender do campo url separado.
             const payload = { title: 'Quiz de Conhecimentos', text: text };
-            if (url) payload.url = url;
             try {
                 navigator.share(payload).catch(function () {
                     /* usuario cancelou ou o sistema recusou: nada a fazer */
                 });
             } catch (e) {
-                this.copyResult(text, url);
+                this.copyResult(text);
             }
             return;
         }
 
         /* Sem Web Share (ex.: desktop): copia e oferece o WhatsApp. */
-        this.copyResult(text, url);
+        this.copyResult(text);
     },
 
-    /* Mensagem com pontuacao, acertos, total, percentual e tema. */
+    /* Mensagem com pontuacao, acertos, total, percentual, tema e link do app. */
     buildShareText: function (r) {
         return [
             'Acabei de fazer o Quiz de Conhecimentos! 🧠',
@@ -294,12 +290,15 @@ const App = {
             '',
             'E você, consegue superar minha pontuação?',
             '',
-            'Desafie seus conhecimentos!'
+            'Desafie seus conhecimentos!',
+            '',
+            '📲 Jogue também:',
+            this.shareUrl()
         ].join('\n');
     },
 
-    /* Usa o endereco real do app. Em file:// nao existe link publico,
-       entao devolvemos string vazia em vez de inventar um endereco. */
+    /* Link canônico do app (Play Store). Mantém fallback para URL web quando
+       não houver APP_URL configurada. */
     shareUrl: function () {
         if (this.APP_URL) return this.APP_URL;
         const loc = window.location;
@@ -309,11 +308,11 @@ const App = {
         return '';
     },
 
-    copyResult: function (text, url) {
+    copyResult: function (text) {
         const self = this;
         const done = function () {
             self.showCopyFeedback('Resultado copiado!');
-            self.showWhatsApp(text, url);
+            self.showWhatsApp(text);
         };
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -347,14 +346,13 @@ const App = {
             return;
         }
         this.showCopyFeedback('Não foi possível copiar automaticamente. Use o botão do WhatsApp abaixo.');
-        this.showWhatsApp(text, '');
+        this.showWhatsApp(text);
     },
 
-    showWhatsApp: function (text, url) {
+    showWhatsApp: function (text) {
         const link = this.els['whatsapp-share'];
         if (!link) return;
-        const full = url ? text + '\n\n' + url : text;
-        link.href = 'https://wa.me/?text=' + encodeURIComponent(full);
+        link.href = 'https://wa.me/?text=' + encodeURIComponent(text);
         link.classList.remove('hidden');
     },
 

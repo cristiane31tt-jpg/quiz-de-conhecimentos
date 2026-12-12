@@ -10,6 +10,8 @@
  *  - ajusta o nome de exibicao para "Quiz de Conhecimentos";
  *  - grava versionCode/versionName de native/app-version.json;
  *  - prepara a assinatura de release por variaveis de ambiente (secrets do CI);
+ *  - habilita R8/minificacao e shrinkResources no release com regras conservadoras;
+ *  - grava android/app/proguard-rules.pro (mapping.txt fica em outputs/mapping/release);
  *  - confere applicationId/namespace e o plugin AdMob.
  *
  * As funcoes patch*Text sao puras para permitir verificacao sem gravar arquivos.
@@ -26,7 +28,27 @@ const ANDROID_DIR = path.join(ROOT, 'android');
 const MANIFEST_PATH = path.join(ANDROID_DIR, 'app', 'src', 'main', 'AndroidManifest.xml');
 const STRINGS_PATH = path.join(ANDROID_DIR, 'app', 'src', 'main', 'res', 'values', 'strings.xml');
 const APP_GRADLE_PATH = path.join(ANDROID_DIR, 'app', 'build.gradle');
+const PROGUARD_RULES_PATH = path.join(ANDROID_DIR, 'app', 'proguard-rules.pro');
 const PLUGINS_PATH = path.join(ANDROID_DIR, 'app', 'src', 'main', 'assets', 'capacitor.plugins.json');
+
+const PROGUARD_RULES = `# Project-specific R8/ProGuard rules for Quiz de Conhecimentos.
+# Keep this file narrow. Capacitor and plugin AARs ship their own consumer rules.
+# Add app-specific keeps only when a release build proves they are needed.
+
+# Preserve line numbers for stack traces (mapping.txt is still required for deobfuscation).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Capacitor plugin registration uses annotations/reflection on plugin classes.
+# @capacitor/android 8.6.0+ ships consumer rules, but keep annotation metadata
+# defensively for plugin discovery across build tools.
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
+
+# WebView JavaScript interfaces (none custom today, but safe if added by template/plugins).
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+`;
 
 const APP_ID_PATTERN = /^ca-app-pub-\d{16}~\d{10}$/;
 const BANNER_ID_PATTERN = /^ca-app-pub-\d{16}\/\d{10}$/;
@@ -143,6 +165,59 @@ export function patchStringsText(strings, appId) {
     return output;
 }
 
+export function patchReleaseOptimization(gradle) {
+    const buildTypesIndex = gradle.indexOf('buildTypes {');
+    if (buildTypesIndex < 0) {
+        throw new Error('build.gradle nao contem o bloco buildTypes.');
+    }
+    const releaseIndex = gradle.indexOf('release {', buildTypesIndex);
+    if (releaseIndex < 0) {
+        throw new Error('build.gradle nao contem o bloco buildTypes.release.');
+    }
+
+    // Locate the release block bounds by counting braces.
+    const openBrace = gradle.indexOf('{', releaseIndex);
+    let depth = 0;
+    let closeBrace = -1;
+    for (let i = openBrace; i < gradle.length; i += 1) {
+        const ch = gradle[i];
+        if (ch === '{') depth += 1;
+        else if (ch === '}') {
+            depth -= 1;
+            if (depth === 0) {
+                closeBrace = i;
+                break;
+            }
+        }
+    }
+    if (closeBrace < 0) {
+        throw new Error('build.gradle com buildTypes.release incompleto.');
+    }
+
+    let block = gradle.slice(openBrace + 1, closeBrace);
+
+    if (/minifyEnabled\s+(true|false)/.test(block)) {
+        block = block.replace(/minifyEnabled\s+(true|false)/, 'minifyEnabled true');
+    } else {
+        block = '\n            minifyEnabled true' + block;
+    }
+
+    if (/shrinkResources\s+(true|false)/.test(block)) {
+        block = block.replace(/shrinkResources\s+(true|false)/, 'shrinkResources true');
+    } else {
+        block = block.replace(/(\n\s*minifyEnabled\s+true)/, '$1\n            shrinkResources true');
+    }
+
+    const desiredProguard = "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'";
+    if (/proguardFiles\s+.+/.test(block)) {
+        block = block.replace(/proguardFiles\s+.+/, desiredProguard);
+    } else {
+        block = block.replace(/(\n\s*shrinkResources\s+true)/, '$1\n            ' + desiredProguard);
+    }
+
+    return gradle.slice(0, openBrace + 1) + block + gradle.slice(closeBrace);
+}
+
 export function patchAppGradleText(gradle, version) {
     if (!/versionCode\s+\d+/.test(gradle)) {
         throw new Error('build.gradle nao contem versionCode.');
@@ -178,6 +253,8 @@ export function patchAppGradleText(gradle, version) {
     if (!output.includes('signingConfig signingConfigs.release')) {
         throw new Error('nao foi possivel configurar a assinatura de release em build.gradle.');
     }
+
+    output = patchReleaseOptimization(output);
     return output;
 }
 
@@ -293,6 +370,7 @@ async function main() {
     await writeFile(MANIFEST_PATH, patchedManifest, 'utf8');
     await writeFile(STRINGS_PATH, patchedStrings, 'utf8');
     await writeFile(APP_GRADLE_PATH, patchedGradle, 'utf8');
+    await writeFile(PROGUARD_RULES_PATH, PROGUARD_RULES, 'utf8');
 
     await checkPlugin();
 
@@ -302,8 +380,10 @@ async function main() {
     console.log('[configure-android] Nome de exibicao: ' + APP_NAME);
     console.log('[configure-android] Versao: ' + version.versionName + ' (versionCode ' + version.versionCode + ')');
     console.log('[configure-android] Permissoes: INTERNET e ACCESS_NETWORK_STATE.');
+    console.log('[configure-android] R8/otimizacao release: minifyEnabled=true, shrinkResources=true, proguard-android-optimize.txt + proguard-rules.pro.');
+    console.log('[configure-android] Mapping (release): android/app/build/outputs/mapping/release/mapping.txt (preservar por versao).');
     console.log('[configure-android] Assinatura de release: ' + signingStatus() + '.');
-    console.log('[configure-android] AndroidManifest.xml, strings.xml e app/build.gradle configurados.');
+    console.log('[configure-android] AndroidManifest.xml, strings.xml, app/build.gradle e proguard-rules.pro configurados.');
 }
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
